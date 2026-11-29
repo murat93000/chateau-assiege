@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Stats — Château Assiégé</title>
+<style>
+body{margin:0;background:#0b1020;color:#e5e7eb;font:16px system-ui,sans-serif;padding:16px;max-width:760px;margin:auto}
+h1{font-size:22px;color:#fbbf24}h2{font-size:16px;color:#fbbf24;margin:22px 0 8px}
+.g{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.c{background:#151b30;border-radius:12px;padding:12px}.c b{display:block;font-size:26px;color:#fff}.c span{font-size:13px;color:#9ca3af}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;border-bottom:1px solid #222a45;text-align:right}th:first-child,td:first-child{text-align:left}th{color:#9ca3af;font-weight:500}
+.bar{display:flex;align-items:flex-end;gap:3px;height:90px}.bar i{flex:1;background:#fbbf24;border-radius:3px 3px 0 0;min-height:2px}
+.lbl{display:flex;gap:3px;font-size:10px;color:#9ca3af}.lbl span{flex:1;text-align:center}
+small{color:#9ca3af}
+</style></head><body>
+<h1>📊 Château Assiégé — Stats</h1><div id="o">Chargement…</div>
+<script type="module">
+const V='10.14.1';
+const [A,F]=await Promise.all([import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`)]);
+const app=A.initializeApp({apiKey:"AIzaSyBujyORG3mX1gaPHCnIgPGMWvqcxNkRj_U",authDomain:"chateau-assiege.firebaseapp.com",projectId:"chateau-assiege",appId:"1:145404337315:web:76df9ba5587d04c54ab316"});
+const db=F.getFirestore(app);
+const get=async(n,l)=>{try{return (await F.getDocs(F.query(F.collection(db,n),F.orderBy('ts','desc'),F.limit(l)))).docs.map(d=>d.data())}catch(e){return null}};
+const [S,R,SC]=await Promise.all([get('sessions',2000),get('rounds',5000),get('scores',2000)]);
+const o=document.getElementById('o');
+if(!S||!R){o.textContent='Lecture impossible (règles Firestore).';throw 0}
+const ms=x=>x.ts&&x.ts.toMillis?x.ts.toMillis():0;
+const fmt=s=>s>=3600?Math.floor(s/3600)+'h'+String(Math.round(s%3600/60)).padStart(2,'0'):Math.floor(s/60)+'m'+String(Math.round(s%60)).padStart(2,'0');
+const day=t=>new Date(t).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'});
+const now=Date.now(),D=864e5;
+const uniq=a=>new Set(a.map(x=>x.vid)).size;
+const real=S.filter(x=>x.dur>=10);
+const avg=a=>a.length?a.reduce((p,c)=>p+c,0)/a.length:0;
+const med=a=>{if(!a.length)return 0;const b=[...a].sort((x,y)=>x-y);return b[b.length>>1]};
+const durs=real.map(x=>x.dur);
+const card=(v,l)=>`<div class="c"><b>${v}</b><span>${l}</span></div>`;
+let h='<div class="g">'+
+card(uniq(S),'joueurs uniques (appareils)')+card(S.length,'sessions AR')+
+card(uniq(S.filter(x=>now-ms(x)<D)),'joueurs 24 h')+card(uniq(S.filter(x=>now-ms(x)<7*D)),'joueurs 7 jours')+
+card(fmt(avg(durs)),'durée moyenne / session')+card(fmt(med(durs)),'durée médiane')+
+card(fmt(durs.reduce((p,c)=>p+c,0)),'temps de jeu total')+card(R.length,'manches jouées')+
+card(R.length?Math.round(100*R.filter(x=>x.won).length/R.length)+' %':'–','manches gagnées')+card(SC?SC.length:'–','scores classés')+'</div>';
+// jours
+const days=[];for(let i=13;i>=0;i--)days.push(day(now-i*D));
+const cnt=days.map(d=>uniq(S.filter(x=>day(ms(x))===d)));
+const mx=Math.max(1,...cnt);
+h+='<h2>Joueurs par jour (14 j)</h2><div class="bar">'+cnt.map((c,i)=>`<i style="height:${100*c/mx}%" title="${days[i]} : ${c}"></i>`).join('')+'</div><div class="lbl">'+days.map((d,i)=>`<span>${i%2?'':d.slice(0,2)}</span>`).join('')+'</div>';
+// niveaux
+h+='<h2>Par niveau</h2><table><tr><th>Niv.</th><th>Manches</th><th>Gagnées</th><th>Durée moy.</th><th>Joueurs</th></tr>';
+for(let l=1;l<=10;l++){const r=R.filter(x=>x.level===l);if(!r.length)continue;
+h+=`<tr><td>${l}</td><td>${r.length}</td><td>${Math.round(100*r.filter(x=>x.won).length/r.length)} %</td><td>${fmt(avg(r.map(x=>x.dur)))}</td><td>${uniq(r)}</td></tr>`}
+h+='</table><small>Les joueurs qui disparaissent après un niveau = là où ils abandonnent.</small>';
+h+=`<h2>Détails</h2><small>Sessions de moins de 10 s ignorées pour les durées. Un « joueur » = un appareil/navigateur. Données des 2000 dernières sessions et 5000 dernières manches.</small>`;
+o.innerHTML=h;
+</script></body></html>

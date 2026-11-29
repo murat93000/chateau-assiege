@@ -2833,6 +2833,7 @@ function endGame(win) {
   const entry = { name: LB.name, score: G.final, win, lvl: G.level, ts: Date.now() };
   LB.lastTs = entry.ts; LB.lastScore = entry.score; window.__played = true;
   submitScore(entry).then(drawBoard);
+  trackRound(entry);
   drawBoard();
 }
 
@@ -3003,6 +3004,27 @@ async function submitScore(entry) {
       ts: FB.serverTimestamp(),
     });
   } catch (e) { /* hors ligne : on garde le score local */ }
+}
+const TRK = { t0: 0, rounds: 0, wins: 0, maxLvl: 0, vid: '' };
+try { TRK.vid = localStorage.getItem('ca_vid') || ''; if (!TRK.vid) { TRK.vid = Math.random().toString(36).slice(2, 12); localStorage.setItem('ca_vid', TRK.vid); } } catch (e) { TRK.vid = 'anon'; }
+async function trackRound(entry) {
+  TRK.rounds++; if (entry.win) TRK.wins++; TRK.maxLvl = Math.max(TRK.maxLvl, entry.lvl || 1);
+  if (!FB) return;
+  try {
+    await FB.addDoc(FB.collection(FB.db, 'rounds'), {
+      vid: TRK.vid, level: Math.min(10, Math.max(1, Math.round(entry.lvl || 1))), won: !!entry.win,
+      dur: Math.min(3600, Math.max(0, Math.round(G.t || 0))), score: Math.min(100000, Math.max(0, Math.round(entry.score || 0))),
+      ts: FB.serverTimestamp(),
+    });
+  } catch (e) {}
+}
+async function trackSession() {
+  if (!TRK.t0) return;
+  const dur = Math.min(14400, Math.max(0, Math.round((Date.now() - TRK.t0) / 1000)));
+  const rec = { vid: TRK.vid, dur, rounds: Math.min(500, TRK.rounds), wins: Math.min(500, TRK.wins), maxLevel: Math.min(10, Math.max(0, TRK.maxLvl)), ts: null };
+  TRK.t0 = 0; TRK.rounds = TRK.wins = TRK.maxLvl = 0;
+  if (!FB) return;
+  try { rec.ts = FB.serverTimestamp(); await FB.addDoc(FB.collection(FB.db, 'sessions'), rec); } catch (e) {}
 }
 async function initCloud() {
   try {
@@ -3257,6 +3279,7 @@ btn.addEventListener('click', async () => {
       for (const s of ev.added) setupHit(s);
       for (const s of ev.removed) dropHit(s);
     });
+    TRK.t0 = Date.now(); TRK.rounds = TRK.wins = TRK.maxLvl = 0;
     session.addEventListener('end', onSessionEnd);
     for (const s of session.inputSources) setupHit(s);
 
@@ -3302,6 +3325,7 @@ function showFeedback() {
   paint();
 })();
 function onSessionEnd() {
+  trackSession();
   renderer.setAnimationLoop(null);
   xrSession = null;
   musicStop();
