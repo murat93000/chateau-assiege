@@ -18,7 +18,8 @@ const [A,F]=await Promise.all([import(`https://www.gstatic.com/firebasejs/${V}/f
 const app=A.initializeApp({apiKey:"AIzaSyBujyORG3mX1gaPHCnIgPGMWvqcxNkRj_U",authDomain:"chateau-assiege.firebaseapp.com",projectId:"chateau-assiege",appId:"1:145404337315:web:76df9ba5587d04c54ab316"});
 const db=F.getFirestore(app);
 const get=async(n,l)=>{try{return (await F.getDocs(F.query(F.collection(db,n),F.orderBy('ts','desc'),F.limit(l)))).docs.map(d=>d.data())}catch(e){return null}};
-const [S,R,SC]=await Promise.all([get('sessions',2000),get('rounds',5000),get('scores',2000)]);
+let [S,R,SC]=await Promise.all([get('sessions',2000),get('rounds',5000),get('scores',2000)]);
+if(S)S=S.filter(x=>x.vid!=='test');if(R)R=R.filter(x=>x.vid!=='test');
 const o=document.getElementById('o');
 if(!S||!R){o.textContent='Lecture impossible (règles Firestore).';throw 0}
 const ms=x=>x.ts&&x.ts.toMillis?x.ts.toMillis():0;
